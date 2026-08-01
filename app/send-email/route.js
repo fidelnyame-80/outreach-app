@@ -47,7 +47,7 @@ export async function POST(request) {
 
     await prisma.email.update({
       where: { id: email.id },
-      data: { resendId: data.id, status: 'SENT' },
+      data: { resendId: data.id, status: 'SENT', sentAt: new Date() },
     });
 
     return NextResponse.json({ success: true, id: email.id, resendId: data.id });

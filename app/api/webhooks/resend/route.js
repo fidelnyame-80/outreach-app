@@ -23,23 +23,59 @@ export async function POST(request) {
 
   const { type, data } = event;
   const resendId = data.email_id;
+  const eventId = request.headers.get('svix-id');
+  const occurredAt = new Date(event.created_at || data.created_at || Date.now());
 
-  if (type === 'email.delivered') {
-    await prisma.email.updateMany({
-      where: { resendId },
-      data: { deliveredAt: new Date() },
-    });
-  } else if (type === 'email.opened') {
-    await prisma.email.updateMany({
-      where: { resendId },
-      data: { openedAt: new Date() },
-    });
-  } else if (type === 'email.bounced') {
-    await prisma.email.updateMany({
-      where: { resendId },
-      data: { status: 'FAILED' },
-    });
+  const email = await prisma.email.findFirst({ where: { resendId } });
+  if (!email) {
+    return NextResponse.json({ received: true });
   }
+
+  const statusByEvent = {
+    'email.delivered': 'DELIVERED',
+    'email.opened': 'OPENED',
+    'email.bounced': 'BOUNCED',
+    'email.complained': 'COMPLAINED',
+  };
+  const timestampsByEvent = {
+    'email.sent': { sentAt: occurredAt },
+    'email.delivered': { deliveredAt: occurredAt },
+    'email.opened': { openedAt: occurredAt },
+    'email.clicked': { clickedAt: occurredAt },
+    'email.bounced': { bouncedAt: occurredAt },
+    'email.complained': { complainedAt: occurredAt },
+    'email.delivery_delayed': { delayedAt: occurredAt },
+  };
+
+  // Svix can retry deliveries. Store each webhook once, while retaining the
+  // original payload for audit/debugging and updating the email's summary.
+  if (eventId) {
+    const storedEvent = await prisma.emailEvent.upsert({
+      where: { providerEventId: eventId },
+      update: {},
+      create: {
+        providerEventId: eventId,
+        type,
+        occurredAt,
+        payload: event,
+        emailId: email.id,
+      },
+    });
+
+    if (storedEvent.emailId !== email.id) {
+      return NextResponse.json({ received: true });
+    }
+  }
+
+  await prisma.email.update({
+    where: { id: email.id },
+    data: {
+      lastEventType: type,
+      lastEventAt: occurredAt,
+      ...timestampsByEvent[type],
+      ...(statusByEvent[type] ? { status: statusByEvent[type] } : {}),
+    },
+  });
 
   return NextResponse.json({ received: true });
 }

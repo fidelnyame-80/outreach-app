@@ -15,8 +15,16 @@ model Email {
   resendId    String?     @map("resend_id")
   status      EmailStatus @default(PENDING)
   createdAt   DateTime    @default(now()) @map("created_at")
+  sentAt      DateTime?   @map("sent_at")
   openedAt    DateTime?   @map("opened_at")
   deliveredAt DateTime?   @map("delivered_at")
+  bouncedAt   DateTime?   @map("bounced_at")
+  complainedAt DateTime?  @map("complained_at")
+  clickedAt   DateTime?   @map("clicked_at")
+  delayedAt   DateTime?   @map("delayed_at")
+  lastEventType String?   @map("last_event_type")
+  lastEventAt DateTime?   @map("last_event_at")
+  events      EmailEvent[]
 
   @@map("emails")
 }
@@ -24,5 +32,23 @@ model Email {
 enum EmailStatus {
   PENDING
   SENT
+  DELIVERED
+  OPENED
+  BOUNCED
+  COMPLAINED
   FAILED
+}
+
+model EmailEvent {
+  id              String   @id @default(cuid())
+  providerEventId String   @unique @map("provider_event_id")
+  type            String
+  occurredAt      DateTime @map("occurred_at")
+  payload         Json?
+  createdAt       DateTime @default(now()) @map("created_at")
+  emailId         String   @map("email_id")
+  email           Email    @relation(fields: [emailId], references: [id], onDelete: Cascade)
+
+  @@index([emailId])
+  @@map("email_events")
 }
