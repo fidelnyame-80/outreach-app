@@ -64,8 +64,16 @@ export default function Home() {
     setNotice('');
     try {
       const response = await fetch('/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Unable to send email.');
+      const responseText = await response.text();
+      let result = {};
+      try {
+        result = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        // A platform/server error may return an empty or non-JSON response.
+      }
+      if (!response.ok) {
+        throw new Error(result.error || `Unable to send email (server returned ${response.status}).`);
+      }
       setForm({ to: '', subject: '', html: '' });
       setNotice('Email sent successfully.');
       await loadEmails();
