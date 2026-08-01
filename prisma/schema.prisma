@@ -1,0 +1,28 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Email {
+  id          String      @id @default(cuid())
+  toEmail     String      @map("to_email")
+  subject     String
+  html        String
+  resendId    String?     @map("resend_id")
+  status      EmailStatus @default(PENDING)
+  createdAt   DateTime    @default(now()) @map("created_at")
+  openedAt    DateTime?   @map("opened_at")
+  deliveredAt DateTime?   @map("delivered_at")
+
+  @@map("emails")
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
